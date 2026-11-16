@@ -1400,6 +1400,53 @@ body {
   }
 }
 
+/* Overlap mobile slides in one grid cell so the tallest reserves stable space. */
+@media (max-width: 768px) {
+  .announcement-section .announcement-carousel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    aspect-ratio: auto;
+    min-height: calc((100vw - 28px) * 9 / 16);
+  }
+
+  .announcement-section .announcement-carousel > .announcement-slide {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: calc((100vw - 28px) * 9 / 16);
+  }
+
+  .announcement-carousel .announcement-content:not(.announcement-content--verse) {
+    flex-shrink: 0;
+    max-height: none;
+    padding: 16px 64px;
+    overflow: visible;
+  }
+
+  .announcement-carousel .announcement-content:not(.announcement-content--verse) p {
+    font-size: clamp(0.8125rem, 1.9vw, 0.875rem);
+    line-height: 1.4;
+  }
+
+  /* The giving slide shares the verse hierarchy, without changing Slide 4. */
+  .announcement-content:has(.announcement-scripture):not(.announcement-content--verse) {
+    gap: 6px;
+  }
+
+  .announcement-content:has(.announcement-scripture):not(.announcement-content--verse) h3 {
+    font-size: clamp(1.125rem, 4vw, 1.5rem);
+    line-height: 1.15;
+  }
+
+  .announcement-content:has(.announcement-scripture):not(.announcement-content--verse) .announcement-reference {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+}
+
 .announcement-btn {
   display: inline-flex;
   align-items: center;
