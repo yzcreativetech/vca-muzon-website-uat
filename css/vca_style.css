@@ -6590,9 +6590,17 @@ button:focus-visible,
 @media (max-width: 1100px) { .event-merchandise { width: calc(100% - 40px); } }
 @media (max-width: 900px) { .event-merchandise { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
-  .announcement-slide--merchandise { padding: 6px 64px 0; }
-  .announcement-merchandise-caption { justify-content: center; padding: 4px 0; }
-  .announcement-merchandise-caption > div { display: none; }
+  /* Keep the caption from enlarging the shared mobile slide grid. */
+  .announcement-slide--merchandise { padding: 6px 64px 0; contain: size; }
+  .announcement-merchandise-caption {
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 0;
+    text-align: center;
+  }
+  .announcement-merchandise-caption h3 { font-size: .875rem; }
+  .announcement-merchandise-eyebrow { font-size: .6875rem; }
   .announcement-cta { font-size: .8rem; padding: 8px; }
 }
 @media (max-width: 600px) { .event-merchandise { width: calc(100% - 32px); margin-bottom: 64px; } .event-merchandise-cta { width: 100%; } }
