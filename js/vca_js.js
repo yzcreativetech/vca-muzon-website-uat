@@ -112,12 +112,14 @@ function showSlide(index) {
 
   slides.forEach((slide) => {
     slide.classList.remove("active");
+    slide.inert = true;
   });
 
   dots.forEach((dot) => {
     dot.classList.remove("active");
   });
 
+  slides[index].inert = false;
   slides[index].classList.add("active");
 
   if (dots[index]) {
@@ -153,6 +155,7 @@ function prevSlide() {
 
 function startAutoSlide() {
   stopAutoSlide();
+  if (carousel?.contains(document.activeElement)) return;
   slideInterval = setInterval(nextSlide, 6500);
 }
 
@@ -180,6 +183,10 @@ if (slides.length > 0 && dotsContainer && counter && prevBtn && nextBtn && carou
     resetAutoSlide();
   });
 
+  carousel.addEventListener("focusin", stopAutoSlide);
+  carousel.addEventListener("focusout", (event) => {
+    if (!carousel.contains(event.relatedTarget)) startAutoSlide();
+  });
   carousel.addEventListener("mouseenter", stopAutoSlide);
   carousel.addEventListener("mouseleave", startAutoSlide);
 
