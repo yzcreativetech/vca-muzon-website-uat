@@ -1,0 +1,11 @@
+{
+  "name": "vca-muzon-private-r2-restore",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.0.0" },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1155.0",
+    "jsonc-parser": "3.3.1"
+  }
+}

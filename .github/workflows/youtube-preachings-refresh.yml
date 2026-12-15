@@ -1,16 +1,7 @@
 {
-  "name": "YouTube preachings candidate checks",
+  "name": "YouTube offline Node.js verification",
   "on": {
-    "workflow_dispatch": {
-      "inputs": {
-        "collect_candidate": {
-          "description": "Run approved disposable API candidate (never publishes)",
-          "type": "boolean",
-          "default": false,
-          "required": true
-        }
-      }
-    }
+    "workflow_dispatch": {}
   },
   "permissions": {
     "contents": "read"
@@ -46,22 +37,16 @@
           }
         },
         {
+          "name": "Install locked restore-test dependencies without lifecycle scripts",
+          "run": "npm ci --prefix automation/r2 --ignore-scripts --no-audit --no-fund"
+        },
+        {
           "name": "Offline contract, collector, frontend and automation tests",
           "run": "node --test data-contracts/validate.test.mjs collector/test/collector.test.mjs js/test/preachings.test.mjs automation/candidate.test.mjs"
         },
         {
-          "name": "Generate and verify disposable candidate",
-          "if": "${{ inputs.collect_candidate }}",
-          "env": {
-            "YOUTUBE_API_KEY": "${{ secrets.YOUTUBE_API_KEY }}",
-            "YOUTUBE_CHANNEL_ID": "${{ vars.YOUTUBE_CHANNEL_ID }}",
-            "YOUTUBE_MAX_AGE_SECONDS": "${{ vars.YOUTUBE_MAX_AGE_SECONDS }}",
-            "YOUTUBE_BACKFILL_LIMIT": "${{ vars.YOUTUBE_BACKFILL_LIMIT }}",
-            "YOUTUBE_CANDIDATE_APPROVED": "${{ vars.YOUTUBE_CANDIDATE_APPROVED }}",
-            "YOUTUBE_ARCHIVE_VIDEO_IDS": "${{ vars.YOUTUBE_ARCHIVE_VIDEO_IDS }}",
-            "YOUTUBE_OUTPUT_DIR": "${{ runner.temp }}/youtube-candidate-${{ github.run_id }}-${{ github.run_attempt }}"
-          },
-          "run": "umask 077\nnode automation/candidate.mjs preflight\nnode collector/cli.mjs\nnode automation/candidate.mjs verify"
+          "name": "Offline R2 and public publisher tests",
+          "run": "node --test automation/r2/restore.test.mjs automation/r2/persist.test.mjs automation/r2/promote.test.mjs automation/publish.test.mjs"
         },
         {
           "name": "Report outcome",
@@ -69,7 +54,7 @@
           "env": {
             "RESULT": "${{ job.status }}"
           },
-          "run": "printf \"Candidate job: %s\\nPublic publication and persistence are disabled. No candidate artifacts are retained.\\n\" \"$RESULT\" >> \"$GITHUB_STEP_SUMMARY\""
+          "run": "printf \"Offline verification: %s\\nAPI collection, publication and persistence are disabled. Patch A acceptance and Windows containment remain separate.\\n\" \"$RESULT\" >> \"$GITHUB_STEP_SUMMARY\""
         }
       ]
     }

@@ -158,10 +158,47 @@ async function boot() {
   byId('latest-preaching-content').replaceChildren(); byId('preaching-archive-list').replaceChildren();
   archiveState('loading');
   try {
-    const [{ loadPreview }, schema] = await Promise.all([import('./preachings-preview.mjs'), fetchJSON('data-contracts/schemas/contracts.schema.json')]);
-    const sample = await loadPreview(fetchJSON, schema, new URLSearchParams(location.search).get('preachings-preview'));
-    renderState(interpretState(sample.state, schema, sample.maxAgeSeconds, sample.now), sample.state, true);
-    renderArchive(archiveEntries(sample.archive, schema), true);
+
+    const schema = await fetchJSON(
+      'data-contracts/schemas/contracts.schema.json'
+    );
+
+    const mode = new URLSearchParams(location.search)
+      .get('preachings-preview');
+
+    if (mode === 'published') {
+      // Read JSON created by our publisher, only in local preview.
+      const published = await loadSnapshot(
+        'preview-published-data/current.json',
+        schema,
+        60
+      );
+
+      if (!published.entries) {
+        throw new Error('INVALID_LOCAL_PREVIEW_ARCHIVE');
+      }
+
+      renderState(published.status, published.state, true);
+      renderArchive(published.entries, true);
+    } else {
+      // Keep existing LIVE, OFFLINE, STALE and EMPTY previews.
+      const { loadPreview } = await import('./preachings-preview.mjs');
+      const sample = await loadPreview(fetchJSON, schema, mode);
+
+      renderState(
+        interpretState(
+          sample.state,
+          schema,
+          sample.maxAgeSeconds,
+          sample.now
+        ),
+        sample.state,
+        true
+      );
+
+      renderArchive(archiveEntries(sample.archive, schema), true);
+    }
+
   } catch {
     archiveState('error'); renderState('UNVERIFIED', null, true);
     byId('latest-preaching-content').replaceChildren(node('p', 'Preachings could not be loaded.'), channelLink());
@@ -179,15 +216,18 @@ export async function connectSnapshot({ pointerUrl, schema, maxAgeSeconds, fetch
   if (snapshot.entries) {
     byId('preachings-data-notice').textContent = 'Messages from our preaching archive.';
     renderArchive(snapshot.entries);
+
   } else {
-    byId('preachings-data-notice').replaceChildren(node('span', 'Preachings are temporarily unavailable. '), channelLink());
-    player.stop();
-    byId('preaching-archive-list').replaceChildren();
-    byId('latest-preaching-content').replaceChildren(node('p', 'Preachings could not be loaded.'), channelLink());
-    byId('preaching-load-more').hidden = true;
-    byId('preaching-archive-count').textContent = '';
-    archiveState('error');
+    // Keep existing manually maintained sermons when automatic data fails.
+    byId('preachings-data-notice').replaceChildren(
+      node('span', 'Automatic preaching updates are unavailable. Showing manually maintained messages. '),
+      channelLink()
+    );
+
+    // Clear the loading state without removing existing preaching cards.
+    archiveState(null);
   }
+
   let previous;
   function refreshStatus() {
     const status = snapshot.state ? interpretState(snapshot.state, schema, maxAgeSeconds) : 'UNVERIFIED';
