@@ -1,0 +1,38 @@
+
+name: YouTube UAT Branch Verification
+
+on:
+  push:
+    branches:
+      - feature/youtube-live-archive
+    paths:
+      - .github/workflows/youtube-branch-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    if: github.repository == 'yzcreativetech/vca-muzon-website-uat'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout UAT branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+
+      - name: Install locked test dependencies
+        run: npm ci --prefix automation/r2 --ignore-scripts --no-audit --no-fund
+
+      - name: Test collector, contracts and frontend
+        run: node --test data-contracts/validate.test.mjs collector/test/collector.test.mjs js/test/preachings.test.mjs automation/candidate.test.mjs
+
+      - name: Test storage and public publisher
+        run: node --test automation/r2/restore.test.mjs automation/r2/persist.test.mjs automation/r2/promote.test.mjs automation/publish.test.mjs
