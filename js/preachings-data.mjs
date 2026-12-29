@@ -2,6 +2,16 @@ import { validate } from '../data-contracts/validate.mjs';
 
 export const CHANNEL = 'https://www.youtube.com/@vcamuzonsjdm';
 export const PAGE_SIZE = 8;
+
+export function selectPreachingLayout(entries) {
+  const featured = entries[0] ?? null;
+
+  // The featured video must not appear again in the archive.
+  const archive = entries.slice(1, 7);
+
+  return { featured, archive };
+}
+
 export const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(id);
 export function embedUrl(id) {
   if (!validId(id) || id.startsWith('TEST_ONLY')) throw new Error('Invalid playback identifier');

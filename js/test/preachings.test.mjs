@@ -1,7 +1,7 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { interpretState, archiveEntries, embedUrl, fetchJSON, loadSnapshot, previewAllowed, PAGE_SIZE } from '../preachings-data.mjs';
+import { interpretState, archiveEntries, embedUrl, fetchJSON, loadSnapshot, previewAllowed, PAGE_SIZE, selectPreachingLayout } from '../preachings-data.mjs';
 const schema = JSON.parse(await readFile(new URL('../../data-contracts/schemas/contracts.schema.json', import.meta.url)));
 const fixtures = JSON.parse(await readFile(new URL('../../data-contracts/fixtures/test-only.json', import.meta.url)));
 const sample = name => structuredClone(fixtures.cases.find(item => item.name === name).payload);
@@ -66,3 +66,53 @@ test('pointer traversal and cross-origin data rejected', async () => {
   await assert.rejects(loadSnapshot('/current.json', schema, 60, async () => ({ ok: true, json: async () => ({ generation: '../secrets' }) }), 'https://church.test/'));
 });
 test('pagination batch is bounded', () => assert.equal(PAGE_SIZE, 8));
+
+test('layout selects one featured preaching and six archive videos', () => {
+  const entries = Array.from({ length: 11 }, (_, i) => ({
+    videoId: `video-${i + 1}`
+  }));
+
+  const { featured, archive } = selectPreachingLayout(entries);
+
+  assert.equal(featured.videoId, 'video-1');
+  assert.equal(archive.length, 6);
+  assert.deepEqual(
+    archive.map(video => video.videoId),
+    ['video-2', 'video-3', 'video-4', 'video-5', 'video-6', 'video-7']
+  );
+});
+
+test('featured preaching is not repeated in the archive', () => {
+  const entries = [
+    { videoId: 'latest' },
+    { videoId: 'older-1' },
+    { videoId: 'older-2' }
+  ];
+
+  const { featured, archive } = selectPreachingLayout(entries);
+
+  assert.equal(
+    archive.some(video => video.videoId === featured.videoId),
+    false
+  );
+});
+
+test('layout works when fewer than seven videos are available', () => {
+  const entries = [
+    { videoId: 'first' },
+    { videoId: 'second' },
+    { videoId: 'third' }
+  ];
+
+  const { featured, archive } = selectPreachingLayout(entries);
+
+  assert.equal(featured.videoId, 'first');
+  assert.equal(archive.length, 2);
+});
+
+test('layout handles an empty preaching archive', () => {
+  const { featured, archive } = selectPreachingLayout([]);
+
+  assert.equal(featured, null);
+  assert.deepEqual(archive, []);
+});

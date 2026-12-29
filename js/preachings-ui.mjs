@@ -1,4 +1,4 @@
-import { CHANNEL, PAGE_SIZE, embedUrl, validId, previewAllowed, fetchJSON, interpretState, archiveEntries, loadSnapshot } from './preachings-data.mjs';
+import { CHANNEL, embedUrl, validId, previewAllowed, fetchJSON, interpretState, archiveEntries, loadSnapshot, selectPreachingLayout } from './preachings-data.mjs';
 
 const byId = id => document.getElementById(id);
 function node(tag, text, className) {
@@ -41,7 +41,14 @@ function media(video, preview = false, eager = false, action = 'Play video') {
   const image = node('img'); image.width = 640; image.height = 360;
   image.alt = `Video thumbnail: ${video.title}`; image.loading = eager ? 'eager' : 'lazy';
   const fallback = 'assets/preachings/preaching-hero.webp';
-  image.src = preview ? fallback : safeThumbnail(video.thumbnailUrl, fallback);
+  const isPublishedPreview =
+  preview &&
+  previewAllowed(location) &&
+  new URLSearchParams(location.search).get('preachings-preview') === 'published';
+
+image.src = !preview || isPublishedPreview
+  ? safeThumbnail(video.thumbnailUrl, fallback)
+  : fallback;
   image.addEventListener('error', () => { if (image.getAttribute('src') !== fallback) image.src = fallback; });
   button.append(image, node('span', preview ? 'TEST ONLY - playback disabled' : action, 'preaching-play-label'));
   button.disabled = preview;
@@ -91,35 +98,58 @@ export function archiveState(state) {
   for (const name of ['empty', 'loading', 'error']) byId(`preaching-archive-${name}`).hidden = name !== state;
   byId('preaching-archive-list').setAttribute('aria-busy', String(state === 'loading'));
 }
+
 export function renderArchive(entries, preview = false) {
   player.stop();
-  const featured = byId('latest-preaching-content'); const list = byId('preaching-archive-list');
-  featured.replaceChildren(); list.replaceChildren();
+
+  const featured = byId('latest-preaching-content');
+  const list = byId('preaching-archive-list');
   const more = byId('preaching-load-more');
+
+  featured.replaceChildren();
+  list.replaceChildren();
+
+  // No pagination: the archive displays only six videos.
   more.hidden = true;
   more.onclick = null;
+
   byId('preaching-archive-count').textContent = '';
+  const { featured: featuredVideo, archive: archiveVideos } = selectPreachingLayout(entries);
   archiveState(entries.length ? null : 'empty');
-  if (!entries.length) { featured.append(node('p', 'No preaching is available yet.')); return; }
-  featured.append(media(entries[0], preview, true), details(entries[0]));
-  let count = 0;
-  function appendPage() {
-    const fragment = document.createDocumentFragment();
-    const next = Math.min(entries.length, count + PAGE_SIZE);
-    for (const video of entries.slice(count, next)) {
-      const card = node('article', undefined, 'preaching-card preaching-dynamic-card');
-      card.append(media(video, preview), details(video)); fragment.append(card);
-    }
-    list.append(fragment); count = next; more.hidden = count >= entries.length;
-    byId('preaching-archive-count').textContent = `Showing ${count} of ${entries.length} messages`;
-    return fragment;
+
+  if (!entries.length) {
+    featured.append(node('p', 'No preaching is available yet.'));
+    return;
   }
-  more.onclick = () => {
-    const oldCount = count; appendPage();
-    list.children[oldCount]?.querySelector('button')?.focus();
-  };
-  appendPage();
+
+  // The newest video appears ONLY in Latest Preaching.
+  featured.append(
+    media(featuredVideo, preview, true),
+    details(featuredVideo)
+  );
+
+  // Skip the featured video and show the next six.
+
+
+  for (const video of archiveVideos) {
+    const card = node(
+      'article',
+      undefined,
+      'preaching-card preaching-dynamic-card'
+    );
+
+    card.append(
+      media(video, preview),
+      details(video)
+    );
+
+    list.append(card);
+  }
+
+  byId('preaching-archive-count').textContent =
+    `Showing ${archiveVideos.length} recent messages`;
 }
+
 function enhanceManualContent() {
   // Preserve the manually maintained records as a fallback, without presenting them
   // as collector-verified. Do not infer or repair conflicting video metadata.
@@ -153,7 +183,12 @@ async function boot() {
   if (!previewAllowed(location)) return;
   // The fixture import and fetch are unreachable on non-loopback hosts.
   const notice = byId('preachings-data-notice');
-  notice.textContent = 'DEVELOPMENT PREVIEW - SYNTHETIC TEST ONLY DATA. These are not church sermons. Playback is disabled.';
+
+  notice.textContent =
+    new URLSearchParams(location.search).get('preachings-preview') === 'published'
+      ? 'LOCAL PREVIEW - REAL VCA MUZON YOUTUBE DATA. Playback is disabled. Not integrated into the website.'
+      : 'DEVELOPMENT PREVIEW - SYNTHETIC TEST ONLY DATA. These are not church sermons. Playback is disabled.';
+
   notice.classList.add('preaching-preview-notice');
   byId('latest-preaching-content').replaceChildren(); byId('preaching-archive-list').replaceChildren();
   archiveState('loading');
