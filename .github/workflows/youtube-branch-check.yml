@@ -6,7 +6,14 @@ on:
     branches:
       - feature/youtube-live-archive
     paths:
-      - .github/workflows/youtube-branch-check.yml
+      - '.github/workflows/youtube-branch-check.yml'
+      - 'js/**'
+      - 'collector/**'
+      - 'data-contracts/**'
+      - 'automation/**'
+      - 'preachings.html'
+      - 'css/**'
+
 
 permissions:
   contents: read
