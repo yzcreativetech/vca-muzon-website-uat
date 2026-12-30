@@ -111,3 +111,162 @@ test('missing read adapter is rejected', () => {
     { code: 'STORAGE' }
   );
 });
+
+
+const mockReader = {
+  async getObject() {
+    return null;
+  },
+  async listObjects() {
+    return [];
+  }
+};
+
+const archiveKey = `state/${generation}/archive.json`;
+
+test('supplied uploader stays disabled by default', async () => {
+  let writes = 0;
+
+  const adapter = createWriteAdapter({
+    reader: mockReader,
+    uploader: {
+      async putObject() {
+        writes++;
+        return { conditionApplied: '*' };
+      }
+    }
+  });
+
+  await assert.rejects(
+    adapter.putObject(archiveKey, {
+      bytes: Buffer.from('{}'),
+      ifNoneMatch: '*'
+    }),
+    { code: 'WRITE_DISABLED' }
+  );
+
+  assert.equal(writes, 0);
+});
+
+test('explicitly enabled mock uploader receives safe upload', async () => {
+  const calls = [];
+
+  const adapter = createWriteAdapter({
+    reader: mockReader,
+    enableWrites: true,
+    uploader: {
+      async putObject(key, options) {
+        calls.push({ key, options });
+        return { conditionApplied: '*' };
+      }
+    }
+  });
+
+  const original = Uint8Array.from([1, 2, 3]);
+  const signal = new AbortController().signal;
+
+  const result = await adapter.putObject(archiveKey, {
+    bytes: original,
+    ifNoneMatch: '*',
+    signal
+  });
+
+  original[0] = 99;
+
+  assert.deepEqual(result, { conditionApplied: '*' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].key, archiveKey);
+  assert.equal(calls[0].options.ifNoneMatch, '*');
+  assert.equal(calls[0].options.signal, signal);
+  assert.deepEqual(
+    calls[0].options.bytes,
+    Buffer.from([1, 2, 3])
+  );
+});
+
+test('enabled adapter rejects missing uploader and invalid bytes', async () => {
+  const missingUploader = createWriteAdapter({
+    reader: mockReader,
+    enableWrites: true
+  });
+
+  await assert.rejects(
+    missingUploader.putObject(archiveKey, {
+      bytes: Buffer.from('{}'),
+      ifNoneMatch: '*'
+    }),
+    { code: 'STORAGE' }
+  );
+
+  let writes = 0;
+
+  const adapter = createWriteAdapter({
+    reader: mockReader,
+    enableWrites: true,
+    uploader: {
+      async putObject() {
+        writes++;
+        return { conditionApplied: '*' };
+      }
+    }
+  });
+
+  await assert.rejects(
+    adapter.putObject(archiveKey, {
+      bytes: Buffer.alloc(0),
+      ifNoneMatch: '*'
+    }),
+    { code: 'SIZE' }
+  );
+
+  assert.equal(writes, 0);
+});
+
+test('enabled adapter refuses unconfirmed uploads and HTTP 412', async () => {
+  for (const response of [
+    undefined,
+    {},
+    { conditionApplied: 'wrong' }
+  ]) {
+    const adapter = createWriteAdapter({
+      reader: mockReader,
+      enableWrites: true,
+      uploader: {
+        async putObject() {
+          return response;
+        }
+      }
+    });
+
+    await assert.rejects(
+      adapter.putObject(archiveKey, {
+        bytes: Buffer.from('{}'),
+        ifNoneMatch: '*'
+      }),
+      { code: 'CONDITION' }
+    );
+  }
+
+  const conflict = Object.assign(
+    new Error('SIMULATED_CONFLICT'),
+    { $metadata: { httpStatusCode: 412 } }
+  );
+
+  const adapter = createWriteAdapter({
+    reader: mockReader,
+    enableWrites: true,
+    uploader: {
+      async putObject() {
+        throw conflict;
+      }
+    }
+  });
+
+  await assert.rejects(
+    adapter.putObject(archiveKey, {
+      bytes: Buffer.from('{}'),
+      ifNoneMatch: '*'
+    }),
+    error => error === conflict
+  );
+});
