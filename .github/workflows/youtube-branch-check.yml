@@ -42,4 +42,4 @@ jobs:
         run: node --test data-contracts/validate.test.mjs collector/test/collector.test.mjs js/test/preachings.test.mjs automation/candidate.test.mjs
 
       - name: Test storage and public publisher
-        run: node --test automation/r2/restore.test.mjs automation/r2/persist.test.mjs automation/r2/promote.test.mjs automation/publish.test.mjs
+        run: node --test automation/r2/restore.test.mjs automation/r2/persist.test.mjs automation/r2/promote.test.mjs automation/r2/write-adapter.test.mjs automation/publish.test.mjs
